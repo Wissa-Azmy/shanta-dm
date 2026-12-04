@@ -128,25 +128,25 @@ function drawOrder(err) {
     </div>
 
     <h3 class="osec">Products</h3>
-    <div class="tablewrap rx-table"><table class="t"><thead><tr><th>Product</th><th class="num">Qty</th>${sale ? `<th class="num">Price per unit (${cur})</th><th class="num">Line total</th>` : ''}<th></th></tr></thead><tbody>
+    <div class="tablewrap rx-table"><table class="t stack olines"><thead><tr><th>Product</th><th class="num">Qty</th>${sale ? `<th class="num">Price per unit (${cur})</th><th class="num">Line total</th>` : ''}<th></th></tr></thead><tbody>
     ${OR.lines.map((x, i) => { const l = R.lots[x.purchaseId];
       return `<tr><td>${l ? `<button type="button" class="pkpick" data-o="pk-line:${i}" title="Change the product"><b>${esc(l.p.product)}</b><span class="sub">${l.p.brand ? esc(l.p.brand) + ' · ' : ''}${avail(l.p.id)} available · ${esc(shipName(l.p.shipmentId) || 'not in a box')}${whereTag(l)}</span></button>` : `<button type="button" class="btn sm ghost" data-o="pk-line:${i}">Choose a product…</button>`}
         ${l ? `<span class="sub">Cost incl. shipping ${fEGP(eur2egp(l.landed))} · ${lotMarkup(l)}% markup → ${fEGP(suggestEGP(l))}</span>` : ''}</td>
-        <td class="num"><input class="cell n" type="text" inputmode="decimal" data-num="1" min="1" step="1" data-ol="${i}" data-k="qty" value="${esc(x.qty)}"></td>
-        ${sale ? `<td class="num"><input class="cell n w" type="text" inputmode="decimal" data-num="1" min="0" step="0.01" data-ol="${i}" data-k="unitPrice" value="${esc(x.unitPrice)}" placeholder="${l ? suggestEGP(l) : ''}"></td>
-        <td class="num" id="ol_t_${i}">${fAmt(num(x.qty) * num(x.unitPrice), cur)}</td>` : ''}
+        <td class="num" data-l="Qty"><input class="cell n" type="text" inputmode="decimal" data-num="1" min="1" step="1" data-ol="${i}" data-k="qty" value="${esc(x.qty)}"></td>
+        ${sale ? `<td class="num" data-l="Price per unit"><input class="cell n w" type="text" inputmode="decimal" data-num="1" min="0" step="0.01" data-ol="${i}" data-k="unitPrice" value="${esc(x.unitPrice)}" placeholder="${l ? suggestEGP(l) : ''}"></td>
+        <td class="num" data-l="Line total" id="ol_t_${i}">${fAmt(num(x.qty) * num(x.unitPrice), cur)}</td>` : ''}
         <td class="acts">${OR.lines.length > 1 ? `<button type="button" class="ib del" data-o="del-line:${i}" title="Remove">${TRASH}</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>
     <div class="topact" style="margin-top:8px"><button type="button" class="btn sm" data-o="add-line">+ Add products</button><button type="button" class="btn sm ghost" data-o="scan">${SCANICON} Scan products</button></div>
     ${pickerHTML(R)}
 
     <h3 class="osec">Extra costs</h3>${sale ? '<p class="note">Choose “From sale” for costs taken out of what the customer paid (e.g. free delivery the courier keeps): it lowers the sale’s profit and the money collected, and isn’t charged to either of you.</p>' : ''}
-    ${OR.extras.length ? `<div class="tablewrap rx-table"><table class="t"><thead><tr><th>What</th><th>Description</th><th class="num">We pay (${cur})</th><th>Paid by</th>${sale ? `<th class="num">Customer pays (${cur})</th>` : ''}<th></th></tr></thead><tbody>
-    ${OR.extras.map((x, i) => `<tr><td>${sel(`class="cell" data-oe="${i}" data-k="category"`, EXTRA_CATS, x.category)}</td>
-      <td><input class="cell" data-oe="${i}" data-k="description" value="${esc(x.description)}" placeholder="e.g. Bosta courier"></td>
-      <td class="num"><input class="cell n w" type="text" inputmode="decimal" data-num="1" min="0" step="0.01" data-oe="${i}" data-k="cost" value="${esc(x.cost)}"></td>
-      <td>${sel(`class="cell" data-oe="${i}" data-k="paidBy"`, payers, !sale && x.paidBy === 'sale' ? OR.h.receivedBy || 'friend' : x.paidBy)}</td>
-      ${sale ? `<td class="num"><input class="cell n w" type="text" inputmode="decimal" data-num="1" min="0" step="0.01" data-oe="${i}" data-k="charge" value="${esc(x.charge)}"></td>` : ''}
+    ${OR.extras.length ? `<div class="tablewrap rx-table"><table class="t stack oextras"><thead><tr><th>What</th><th>Description</th><th class="num">We pay (${cur})</th><th>Paid by</th>${sale ? `<th class="num">Customer pays (${cur})</th>` : ''}<th></th></tr></thead><tbody>
+    ${OR.extras.map((x, i) => `<tr><td data-l="What">${sel(`class="cell" data-oe="${i}" data-k="category"`, EXTRA_CATS, x.category)}</td>
+      <td class="odesc" data-l="Description"><input class="cell" data-oe="${i}" data-k="description" value="${esc(x.description)}" placeholder="e.g. Bosta courier"></td>
+      <td class="num" data-l="We pay"><input class="cell n w" type="text" inputmode="decimal" data-num="1" min="0" step="0.01" data-oe="${i}" data-k="cost" value="${esc(x.cost)}"></td>
+      <td data-l="Paid by">${sel(`class="cell" data-oe="${i}" data-k="paidBy"`, payers, !sale && x.paidBy === 'sale' ? OR.h.receivedBy || 'friend' : x.paidBy)}</td>
+      ${sale ? `<td class="num" data-l="Customer pays"><input class="cell n w" type="text" inputmode="decimal" data-num="1" min="0" step="0.01" data-oe="${i}" data-k="charge" value="${esc(x.charge)}"></td>` : ''}
       <td class="acts"><button type="button" class="ib del" data-o="del-extra:${i}" title="Remove">${TRASH}</button></td></tr>`).join('')}
     </tbody></table></div>` : '<p class="note">No extra costs. Add delivery, packaging or anything else this sale cost you, or that the customer pays on top.</p>'}
     <div class="topact" style="margin-top:8px">${EXTRA_CATS.map(c => `<button type="button" class="btn sm ghost" data-o="add-extra:${c}">+ ${c === 'Delivery to customer' ? 'Delivery' : c}</button>`).join('')}</div>

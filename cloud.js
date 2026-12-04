@@ -1186,11 +1186,25 @@ const SaveStatus = {
     b.className = 'on ' + j.st;
     b.innerHTML = `<span class="ssi" aria-hidden="true">${T[0]}</span><span class="sst"><b>${T[1]}</b><span class="sswhat notr">${esc(j.what)}</span><span>${T[2]}${j.msg ? ' ' + esc(j.msg) : ''}</span></span>
       <span class="ssact">${j.st === 'fail' || j.st === 'offline' || j.st === 'slow' ? '<button type="button" class="btn sm ghost" data-act="cloud-sync">Try again</button>' : ''}<button type="button" class="btn sm" data-ssclose="">OK</button></span>`;
+    this.home();
     try { if (b.matches && b.hasAttribute('popover')) { if (b.matches(':popover-open')) b.hidePopover(); b.showPopover(); } } catch (e) { }
   },
   close() { const b = document.getElementById('savestat'); if (!b) return; b.classList.remove('on'); try { if (b.matches(':popover-open')) b.hidePopover(); } catch (e) { } this.cur = 0; }
 };
-document.addEventListener('click', e => { if (e.target.closest('[data-ssclose]')) SaveStatus.close(); });
+/* while a form is open (a modal dialog), everything outside it is inert: taps on the card went through to the
+   form underneath. So the card lives inside the open form, and goes back to the page when the form closes */
+SaveStatus.home = function () {
+  const b = document.getElementById('savestat'); if (!b) return;
+  const dl = [...document.querySelectorAll('dialog[open]')].filter(d => { try { return d.matches(':modal'); } catch (e) { return true; } }).pop() || document.body;
+  if (b.parentNode === dl) return;
+  const shown = b.classList.contains('on'); dl.appendChild(b);
+  try { if (shown && b.hasAttribute('popover') && !b.matches(':popover-open')) b.showPopover(); } catch (e) { }
+};
+(() => { const sm = HTMLDialogElement.prototype.showModal; HTMLDialogElement.prototype.showModal = function () { const r = sm.apply(this, arguments); SaveStatus.home(); return r; }; })();
+document.addEventListener('close', e => { if (e.target.tagName === 'DIALOG') setTimeout(() => SaveStatus.home(), 0); }, true);
+/* the tap that closes the card stops here, so it can't also reach a field or button under it */
+document.addEventListener('pointerdown', e => { if (e.target.closest('#savestat')) e.stopPropagation(); }, true);
+document.addEventListener('click', e => { if (e.target.closest('[data-ssclose]')) { e.preventDefault(); e.stopPropagation(); SaveStatus.close(); } }, true);
 
 /* ---------- sign-in methods: Google and a password on the same account ----------
    Both sit on one Firebase account (same email), so the access rules treat them the same. Adding Google here,

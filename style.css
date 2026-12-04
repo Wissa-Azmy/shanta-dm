@@ -1046,3 +1046,29 @@ dialog[open]{max-height:min(92vh,92dvh);overflow:auto;overscroll-behavior:contai
 #signins .fgrid{margin-top:10px}
 #signins #si_msg{margin-top:8px}
 .pill.pkwhere{font-size:10.5px;padding:1px 7px;margin-inline-start:4px;vertical-align:1px}
+/* product names never squeeze into a narrow column: a table scrolls sideways instead */
+table.t td:has(> b:first-child),table.t td:has(> .pkpick),table.t td:has(> .gname){min-width:11em}
+table.t td>b:first-child,.pkpick b{overflow-wrap:normal;word-break:normal;hyphens:manual}
+/* sale form on phones: each product (and each extra cost) is a small card: the name across the top, the fields under it */
+@media (max-width:700px){
+  table.t.stack,table.t.stack tbody{display:block;width:100%}
+  table.t.stack thead{display:none}
+  table.t.stack tr{display:grid;gap:6px 10px;align-items:end;padding:10px 12px;border-top:1px solid #ece3d1}
+  table.t.olines tr{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) minmax(0,1fr) 36px}
+  table.t.oextras tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px}
+  table.t.oextras td.odesc{grid-column:2/-1}
+  table.t.stack tbody tr:first-child{border-top:0}
+  table.t.stack td{display:block;padding:0;border:0;min-width:0}
+  table.t.stack td:first-child{grid-column:1/-1}
+  table.t.stack td:first-child[data-l]{grid-column:auto}
+  table.t.stack td[data-l]::before{content:attr(data-l);display:block;margin-bottom:3px;font:600 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:start}
+  table.t.stack td.num{text-align:start}
+  table.t.stack td.num[id^=ol_t_]{padding-bottom:6px;font-weight:600}
+  table.t.stack .cell,table.t.stack .cell.n,table.t.stack .cell.n.w{width:100%;min-width:0}
+  table.t.stack td.acts{grid-column:-2/-1;justify-self:end;align-self:end}
+  table.t.stack td.acts:empty{display:none}
+  table.t.stack td:has(> .pkpick){min-width:0}
+  .rx-table:has(> table.stack){max-height:none}
+}
+[dir=rtl] table.t.stack td[data-l]::before{font-family:var(--body);text-transform:none;font-size:12px}
+.fbprice{color:var(--ink);font-family:var(--mono);font-weight:600}

@@ -487,7 +487,7 @@ function tr(s) {
 }
 const trLines = s => String(s).split('\n').map(tr).join('\n');
 
-const I18N_SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE']), I18N_ATTRS = ['placeholder', 'title', 'aria-label'];
+const I18N_SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE']), I18N_ATTRS = ['placeholder', 'title', 'aria-label', 'data-l'];
 function trNode(n) {
   if (n.nodeType === 3) {
     const p = n.parentElement; if (!p || I18N_SKIP.has(p.nodeName) || p.closest('.notr')) return;
@@ -874,3 +874,5 @@ Object.assign(AR, { 'Target markup for this box (%)': 'هامش الربح ال�
 rx(/^Optional: leave empty to use the default \((.+)%, Settings\)\. Sets the suggested prices of the products in this box\.$/, (m, p) => `اختياري: اتركه فارغًا لاستخدام الافتراضي (${p}%، الإعدادات). يحدد الأسعار المقترحة لمنتجات هذا الصندوق.`);
 rx(/^(.+)% \(box\) · today (.+)$/, (m, p, r) => `${p}% (الصندوق) · اليوم ${r}`);
 rx(/^(\d+) available · (.+)$/, (m, n, b) => `${n} متاح · ${b}`);
+Object.assign(AR, { 'Price per unit': 'سعر الوحدة', 'We pay': 'ندفع' });
+Object.assign(AR, { each: 'للوحدة' });

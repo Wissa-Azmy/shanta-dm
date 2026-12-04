@@ -137,6 +137,9 @@ function drawFind() {
     net: n => `${n} couldn’t be reached. Check the connection and try again.` };
   const errs = Object.keys(FINDER.errs || {}).map(k => `<p class="err">${esc((ERR[FINDER.errs[k]] || ERR.net)(FSRC[k].name))}</p>`).join('');
   const dmNote = FINDER.dmNote ? '<p class="note">dm’s search needs the dm search relay. Set it up in Settings → Barcode search; until then only the open databases are used.</p>' : '';
+  /* the shelf price per unit (before receipt coupons), to tell apart results with the same name but another size */
+  const findPrice = g => { const ps = [...new Set(g.ids.map(id => db.purchases.find(x => x.id === id)).filter(Boolean).map(x => Math.round((pList(x) || num(x.unitCost)) * 100) / 100).filter(v => v > 0))].sort((a, b) => a - b);
+    return ps.length ? ` · <b class="fbprice">${ps.length > 2 ? fEUR(ps[0]) + '–' + fEUR(ps[ps.length - 1]) : ps.map(fEUR).join(' / ')}</b> each` : ''; };
   const moreBtn = !FINDER.busy && FINDER.tried && left.length ? `<button type="button" class="rlink" data-fb="more">Search more sources: ${left.map(k => FSRC[k].name).join(', ')}</button>` : '';
   scanDlg('obfdlg').innerHTML = `<div class="sdbody" tabindex="-1" autofocus>${L ? `<div class="eyebrow">Find barcodes · product lookup</div>
     <h2>Look up a product</h2>
@@ -144,7 +147,7 @@ function drawFind() {
     <p class="note">Every product already has a barcode. You can still search dm and the open databases for any product to see its barcode, size and photo.</p>`
     : `<div class="eyebrow">Find barcodes · ${FINDER.i + 1} of ${n}${FINDER.linked ? ` · ${FINDER.linked} linked` : ''}</div>
     <h2 class="notr">${esc(p.product)}</h2>
-    <p class="lead">${storeTag(p)}<span class="notr">${esc(p.brand || '')}</span>${num(p.netG) ? ' · ' + fG(num(p.netG)) : ''} · ${g.units} unit${g.units === 1 ? '' : 's'}${g.ids.length > 1 ? ` · ${g.ids.length} lines` : ''}</p>`}
+    <p class="lead">${storeTag(p)}<span class="notr">${esc(p.brand || '')}</span>${num(p.netG) ? ' · ' + fG(num(p.netG)) : ''}${findPrice(g)} · ${g.units} unit${g.units === 1 ? '' : 's'}${g.ids.length > 1 ? ` · ${g.ids.length} lines` : ''}</p>`}
     <div class="toolbar obfq"><input type="text" data-fbq value="${esc(FINDER.q)}" autocomplete="off" dir="ltr" placeholder="Brand and product name"><button type="button" class="btn ghost" data-fb="search"${FINDER.busy ? ' disabled' : ''}>Search</button></div>
     ${!L && p.brand && !FINDER.noBrand ? `<button type="button" class="rlink" data-fb="nobrand"${FINDER.busy ? ' disabled' : ''}>Search without the brand</button>` : ''}
     <div class="obfres">${res.length ? `<ul class="obflist">${res.map(card).join('')}</ul>` : ''}
