@@ -1072,3 +1072,8 @@ table.t td>b:first-child,.pkpick b{overflow-wrap:normal;word-break:normal;hyphen
 }
 [dir=rtl] table.t.stack td[data-l]::before{font-family:var(--body);text-transform:none;font-size:12px}
 .fbprice{color:var(--ink);font-family:var(--mono);font-weight:600}
+/* box cards: the product list grows to fill the card when a taller card sits next to it in the row
+   (flex-basis 0 + min-height: the list never makes the row taller itself, it only takes the spare space) */
+.ship{display:flex;flex-direction:column}
+.ship>*{flex-shrink:0}
+.ship>.lines{flex:1 0 0;min-height:180px;max-height:none}
