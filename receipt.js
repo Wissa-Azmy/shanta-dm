@@ -188,6 +188,24 @@ function rTotals() {
   const f = factor(), on = RX.items.filter(x => x.on);
   return { lines: on.length, units: on.reduce((a, x) => a + num(x.qty), 0), total: on.reduce((a, x) => a + num(x.qty) * num(x.unit) * f, 0) };
 }
+/* how far the lines (at receipt prices, ticked or not) are from the receipt's total: shown while it doesn't match,
+   so products the reader missed can be added by hand until it does */
+const GAPW = /^Lines found add up to /;
+function rxGap() {
+  const m = RX.meta; if (!m.sum || !RX.gapOn) return '';
+  const lines = RX.items.reduce((a, x) => a + num(x.qty) * num(x.unit), 0), d = Math.round((m.sum - lines) * 100) / 100;
+  if (Math.abs(d) <= 0.02) return `<span class="pill ok">✓ Lines match the receipt total of ${fEUR(m.sum)}</span>`;
+  return d > 0 ? `Lines add up to <b>${fEUR(lines)}</b>, the receipt says <b>${fEUR(m.sum)}</b>: <b>${fEUR(d)}</b> still missing. Add the missing products below.`
+    : `Lines add up to <b>${fEUR(lines)}</b>, <b>${fEUR(-d)}</b> more than the receipt total of <b>${fEUR(m.sum)}</b>. Check the prices and quantities.`;
+}
+function rxGapNow() { const g = $('#rx_gap'); if (g) { g.innerHTML = rxGap(); g.hidden = !g.innerHTML; } }
+function addMissing() {
+  const m = RX.meta, d = m.sum ? Math.round((m.sum - RX.items.reduce((a, x) => a + num(x.qty) * num(x.unit), 0)) * 100) / 100 : 0;
+  RX.items.push({ on: true, manual: true, brand: '', product: '', qty: 1, unit: d > 0.02 ? d : '', total: 0, netG: '', category: 'Skin care' });
+  drawReceipt();
+  const i = RX.items.length - 1, el = document.querySelector(`[data-ri="${i}"][data-rk="brand"]`);
+  if (el) { el.scrollIntoView({ block: 'nearest' }); el.focus(); }
+}
 function drawReceipt() {
   const o = RX.o, m = RX.meta, f = factor(), t = rTotals();
   const dup = m.invoice && db.purchases.some(p => p.receipt === m.invoice || p.receipt === m.order);
@@ -215,7 +233,8 @@ function drawReceipt() {
       ${m.sum && m.paid && m.paid < m.sum ? `<div class="f chk span"><input type="checkbox" id="rx_spread" data-ro="spread"${o.spread ? ' checked' : ''}><label for="rx_spread">Spread the coupon discount of ${fEUR(m.sum - m.paid)} over the products (you paid ${fEUR(m.paid)} instead of ${fEUR(m.sum)})</label></div>` : ''}
     </div>
     ${dup ? `<div class="err">This receipt (${esc(m.invoice)}) looks like it was imported before. Importing again will add the products twice.</div>` : ''}
-    ${RX.warn.map(w => `<div class="info">${esc(w)}</div>`).join('')}
+    ${RX.warn.filter(w => !GAPW.test(w)).map(w => `<div class="info">${esc(w)}</div>`).join('')}
+    <div class="info" id="rx_gap"${rxGap() ? '' : ' hidden'}>${rxGap()}</div>
     <div class="tablewrap rx-table"><table class="t"><thead><tr><th><input type="checkbox" data-rx="all"${RX.items.every(x => x.on) ? ' checked' : ''}></th><th>Brand</th><th>Product</th><th>Category</th><th class="num" title="Net content per unit from the receipt; packaging is added when splitting shipping">Content (g/ml)</th><th class="num">Qty</th><th class="num">Per unit${f < 1 ? ' (after coupons)' : ''}</th><th class="num">Total</th></tr></thead><tbody>
     ${RX.items.map((x, i) => `<tr class="${x.on ? '' : 'off'}"><td><input type="checkbox" data-ri="${i}" data-rk="on"${x.on ? ' checked' : ''}></td>
       <td><input class="cell" data-ri="${i}" data-rk="brand" value="${esc(x.brand)}"></td>
@@ -223,9 +242,10 @@ function drawReceipt() {
       <td><select class="cell" data-ri="${i}" data-rk="category">${OPT.category.map(c => `<option value="${esc(c)}"${c === x.category ? ' selected' : ''}>${c}</option>`).join('')}</select></td>
       <td class="num"><input class="cell n w" type="text" inputmode="decimal" data-num="1" min="0" step="1" data-ri="${i}" data-rk="netG" value="${x.netG || ''}" placeholder="?"></td>
       <td class="num"><input class="cell n" type="text" inputmode="decimal" data-num="1" min="1" step="1" data-ri="${i}" data-rk="qty" value="${x.qty}"></td>
-      <td class="num">${fEUR(x.unit * f)}${f < 1 ? `<span class="sub">${fEUR(x.unit)}</span>` : ''}</td>
-      <td class="num" id="rt_${i}">${fEUR(num(x.qty) * x.unit * f)}</td></tr>`).join('')}
+      <td class="num">${x.manual ? `<input class="cell n w" type="text" inputmode="decimal" data-num="1" min="0" step="0.01" data-ri="${i}" data-rk="unit" value="${x.unit === '' ? '' : esc(x.unit)}" placeholder="€ on receipt" title="Price per unit as printed on the receipt (before coupons)">` : fEUR(x.unit * f)}${f < 1 ? `<span class="sub">${x.manual ? 'before coupons' : fEUR(x.unit)}</span>` : ''}</td>
+      <td class="num" id="rt_${i}">${fEUR(num(x.qty) * num(x.unit) * f)}${x.manual ? ` <button type="button" class="ib del" data-rx="rm:${i}" title="Remove this line">${TRASH}</button>` : ''}</td></tr>`).join('')}
     </tbody><tfoot><tr><td></td><td colspan="4" id="rx_sum">${t.lines} lines · ${t.units} units</td><td></td><td></td><td class="num" id="rx_tot">${fEUR(t.total)}</td></tr></tfoot></table></div>
+    <div class="topact" style="margin-top:8px"><button type="button" class="btn sm" data-rx="add">+ Add a missing product</button></div>
     <div class="mact"><button type="button" class="btn ghost" data-rx="reset">Use another receipt</button><button type="button" class="btn ghost" data-rx="close">Cancel</button>
       <button type="button" class="btn" data-rx="import" id="rx_go">Import ${t.lines} products</button></div>`}`;
 }
@@ -240,13 +260,15 @@ function loadText(text, fileName) {
     ps.sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))); return ps.length ? num(ps[0].netG) : 0; };
   r.items.forEach(x => { const g = weightOf(x); if (g && (x.known || !num(x.netG))) x.netG = g; });
   if (!r.items.length) { RX.err = 'No product lines were found. Try pasting the receipt text instead. Photos or scans of paper receipts can’t be read; use the eBon PDF from the dm or Rossmann app.'; RX.busy = false; drawReceipt(); return; }
-  Object.assign(RX, r, { err: '', busy: false });
+  Object.assign(RX, r, { err: '', busy: false, gapOn: r.warn.some(w => GAPW.test(w)) });
   Object.assign(RX.o, { date: r.meta.date || RX.o.date, receipt: r.meta.invoice || r.meta.order || '', method: r.meta.method || RX.o.method, store: r.meta.store || 'dm', place: r.meta.online ? 'dm.de (online)' : db.settings.cityDE });
   drawReceipt();
 }
 function doImport() {
   const f = factor(), o = RX.o, on = RX.items.filter(x => x.on && num(x.qty) > 0 && x.product.trim());
   if (!on.length) return toast('Nothing selected to import');
+  const noPrice = on.filter(x => x.manual && !(num(x.unit) > 0));
+  if (noPrice.length) { const el = document.querySelector(`[data-ri="${RX.items.indexOf(noPrice[0])}"][data-rk="unit"]`); if (el) el.focus(); return toast('Enter the receipt price of the product you added'); }
   /* the same receipt imported again: fill in the prices before coupons on the products already saved
      (earlier imports didn't keep them) instead of adding the products a second time */
   const rno = String(o.receipt || '').trim(), had = rno ? db.purchases.filter(p => String(p.receipt || '').trim() === rno) : [];
@@ -269,23 +291,29 @@ document.addEventListener('click', e => {
   if (a === 'reset') { RX.items = []; RX.err = ''; drawReceipt(); }
   if (a === 'paste') { const t = $('#rx_text').value; if (t.trim()) loadText(t); }
   if (a === 'import') doImport();
+  if (a === 'add') addMissing();
+  if (a.startsWith('rm:')) { RX.items.splice(+a.slice(3), 1); drawReceipt(); }
 });
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'rx_file' && t.files[0]) { readReceiptFile(t.files[0]); return; }
   if (t.dataset.rx === 'all') { RX.items.forEach(x => x.on = t.checked); drawReceipt(); return; }
   if (t.dataset.ro) { RX.o[t.dataset.ro] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.ro === 'spread') drawReceipt(); return; }
-  if (t.dataset.rk === 'on' || t.dataset.rk === 'category') { RX.items[+t.dataset.ri][t.dataset.rk] = t.type === 'checkbox' ? t.checked : t.value; if (t.type === 'checkbox') drawReceipt(); }
+  if (t.dataset.rk === 'on' || t.dataset.rk === 'category') { RX.items[+t.dataset.ri][t.dataset.rk] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.rk === 'category') RX.items[+t.dataset.ri].catSet = true; if (t.type === 'checkbox') drawReceipt(); }
 });
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.ro && t.type !== 'checkbox') { RX.o[t.dataset.ro] = t.value; return; }
   if (!t.dataset.rk || t.dataset.rk === 'on') return;
-  const x = RX.items[+t.dataset.ri]; x[t.dataset.rk] = t.dataset.rk === 'qty' || t.dataset.rk === 'netG' ? num(t.value) : t.value;
-  if (t.dataset.rk === 'qty') {
-    const f = factor(), tt = rTotals();
-    $('#rt_' + t.dataset.ri).textContent = fEUR(num(x.qty) * x.unit * f);
+  const x = RX.items[+t.dataset.ri]; x[t.dataset.rk] = ['qty', 'netG', 'unit'].includes(t.dataset.rk) ? num(t.value) : t.value;
+  /* a product typed by hand: guess its category from the name, like the lines read from the receipt */
+  if (x.manual && !x.catSet && (t.dataset.rk === 'product' || t.dataset.rk === 'brand')) { x.category = guessCategory(x.brand + ' ' + x.product); const s = document.querySelector(`select[data-ri="${t.dataset.ri}"][data-rk="category"]`); if (s) s.value = x.category; }
+  if (t.dataset.rk === 'qty' || t.dataset.rk === 'unit') {
+    const f = factor(), tt = rTotals(), c = $('#rt_' + t.dataset.ri);
+    if (c) c.firstChild.textContent = fEUR(num(x.qty) * num(x.unit) * f) + (x.manual ? ' ' : '');
     $('#rx_sum').textContent = `${tt.lines} lines · ${tt.units} units`; $('#rx_tot').textContent = fEUR(tt.total);
+    const g = $('#rx_go'); if (g) g.textContent = `Import ${tt.lines} products`;
+    rxGapNow();
   }
 });
 

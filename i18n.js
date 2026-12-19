@@ -876,3 +876,6 @@ rx(/^(.+)% \(box\) · today (.+)$/, (m, p, r) => `${p}% (الصندوق) · ال
 rx(/^(\d+) available · (.+)$/, (m, n, b) => `${n} متاح · ${b}`);
 Object.assign(AR, { 'Price per unit': 'سعر الوحدة', 'We pay': 'ندفع' });
 Object.assign(AR, { each: 'للوحدة' });
+Object.assign(AR, { '+ Add a missing product': '+ أضف منتجًا ناقصًا', 'Remove this line': 'احذف هذا السطر', '€ on receipt': '€ في الفاتورة', 'before coupons': 'قبل الكوبونات',
+  'Price per unit as printed on the receipt (before coupons)': 'سعر الوحدة كما هو مطبوع في الفاتورة (قبل الكوبونات)', 'Enter the receipt price of the product you added': 'أدخل سعر المنتج الذي أضفته كما في الفاتورة' });
+rx(/^✓ Lines match the receipt total of (.+)$/, (m, a) => `✓ الأسطر تطابق إجمالي الفاتورة ${a}`);
