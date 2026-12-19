@@ -42,9 +42,12 @@ function parseBon(text) {
   meta.online = false;
   const end = lines.findIndex(l => /^SUMME\b/.test(l));
   let pending = null, discount = 0;
-  for (const l of lines.slice(0, end < 0 ? lines.length : end)) {
+  for (let l of lines.slice(0, end < 0 ? lines.length : end)) {
     const q = l.match(/^(\d+)\s*(?:Stk\.?\s*)?[xX×]\s*(\d+,\d{2})$/);
     if (q) { pending = { qty: +q[1], unit: deNum(q[2]) }; continue; }
+    /* newer eBons put quantity and unit price on the product's own line: "2x 0,85 Mivolis MultivitamineK 1,70 2" */
+    const qi = l.match(/^(\d+)\s*(?:Stk\.?\s*)?[xX×]\s*(\d+,\d{2})\s+(.+\s-?[\d.]*\d,\d{2}\s+(?:[A-Z]?\d|[A-Z]))$/);
+    if (qi) { pending = { qty: +qi[1], unit: deNum(qi[2]) }; l = qi[3]; }
     const m = l.match(/^(.+?)\s+(-?[\d.]*\d,\d{2})\s+(?:[A-Z]?\d|[A-Z])$/);
     if (!m) continue;
     const total = deNum(m[2].replace('-', ''));
