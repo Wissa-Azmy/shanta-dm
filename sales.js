@@ -93,9 +93,21 @@ function discountHTML() {
       <span class="hint">The discount is worked out for you: ${esc(fAmt(before, cur))} before the discount.</span></div>
     </div>`;
 }
+/* product lines in the sale whose units are in a box that hasn't reached Egypt (packing, shipped, in customs) or in no box */
+function undeliveredLines() {
+  const R = calc();
+  if (saleInDE()) return [];
+  return OR.lines.map(x => R.lots[x.purchaseId]).filter(l => l && lotWhere(l) !== 'eg').map(l => ({ l, s: l.p.shipmentId && db.shipments.find(z => z.id === l.p.shipmentId) }));
+}
+function undeliveredHTML() {
+  const u = undeliveredLines(); if (!u.length) return '';
+  const boxes = [...new Set(u.map(x => x.s ? `${shipName(x.s.id)} (${x.s.status})` : 'not in a box'))];
+  const units = OR.lines.filter(x => u.some(y => y.l.p.id === x.purchaseId)).reduce((a, x) => a + num(x.qty), 0);
+  return `<div class="udwarn" role="alert"><b>⚠ This sale includes ${u.length} product${u.length === 1 ? '' : 's'} (${units} unit${units === 1 ? '' : 's'}) not delivered to Egypt yet</b><span>From ${esc(boxes.join(', '))}. Check you really have them in hand, or choose the same product from a delivered box.</span></div>`;
+}
 function totalsHTML() {
   const t = orderTotals(), sale = OR.h.kind === 'sale', f = x => fAmt(OR.h.currency === 'EUR' ? x / (num(OR.h.rate) || rate()) : x, OR.h.currency);
-  return `<dl class="kv">
+  return `${undeliveredHTML()}<dl class="kv">
     ${sale ? `<dt>Products (${t.units} units)</dt><dd>${f(t.goods)}</dd><dt>Extras the customer pays</dt><dd>${f(t.charged)}</dd>
     ${t.discount ? `<dt>Discount</dt><dd class="out-amt">− ${f(t.discount)}</dd>` : ''}
     <dt><b>Customer pays in total</b></dt><dd><b>${f(t.bill)}</b></dd>
@@ -130,7 +142,7 @@ function drawOrder(err) {
     <h3 class="osec">Products</h3>
     <div class="tablewrap rx-table"><table class="t stack olines"><thead><tr><th>Product</th><th class="num">Qty</th>${sale ? `<th class="num">Price per unit (${cur})</th><th class="num">Line total</th>` : ''}<th></th></tr></thead><tbody>
     ${OR.lines.map((x, i) => { const l = R.lots[x.purchaseId];
-      return `<tr><td>${l ? `<button type="button" class="pkpick" data-o="pk-line:${i}" title="Change the product"><b>${esc(l.p.product)}</b><span class="sub">${l.p.brand ? esc(l.p.brand) + ' · ' : ''}${avail(l.p.id)} available · ${esc(shipName(l.p.shipmentId) || 'not in a box')}${whereTag(l)}</span></button>` : `<button type="button" class="btn sm ghost" data-o="pk-line:${i}">Choose a product…</button>`}
+      return `<tr${l && lotWhere(l) !== 'eg' && !saleInDE() ? ' class="undeliv"' : ''}><td>${l ? `<button type="button" class="pkpick" data-o="pk-line:${i}" title="Change the product"><b>${esc(l.p.product)}</b><span class="sub">${l.p.brand ? esc(l.p.brand) + ' · ' : ''}${avail(l.p.id)} available · ${esc(shipName(l.p.shipmentId) || 'not in a box')}${whereTag(l)}</span></button>` : `<button type="button" class="btn sm ghost" data-o="pk-line:${i}">Choose a product…</button>`}
         ${l ? `<span class="sub">Cost incl. shipping ${fEGP(eur2egp(l.landed))} · ${lotMarkup(l)}% markup → ${fEGP(suggestEGP(l))}</span>` : ''}</td>
         <td class="num" data-l="Qty"><input class="cell n" type="text" inputmode="decimal" data-num="1" min="1" step="1" data-ol="${i}" data-k="qty" value="${esc(x.qty)}"></td>
         ${sale ? `<td class="num" data-l="Price per unit"><input class="cell n w" type="text" inputmode="decimal" data-num="1" min="0" step="0.01" data-ol="${i}" data-k="unitPrice" value="${esc(x.unitPrice)}" placeholder="${l ? suggestEGP(l) : ''}"></td>

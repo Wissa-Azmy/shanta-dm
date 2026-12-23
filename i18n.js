@@ -880,3 +880,5 @@ Object.assign(AR, { '+ Add a missing product': '+ أضف منتجًا ناقصً
   'Price per unit as printed on the receipt (before coupons)': 'سعر الوحدة كما هو مطبوع في الفاتورة (قبل الكوبونات)', 'Enter the receipt price of the product you added': 'أدخل سعر المنتج الذي أضفته كما في الفاتورة' });
 rx(/^✓ Lines match the receipt total of (.+)$/, (m, a) => `✓ الأسطر تطابق إجمالي الفاتورة ${a}`);
 Object.assign(AR, { 'View': 'عرض', 'See what was sold or given away from this box': 'اعرض ما بيع أو أُهدي من هذا الصندوق', 'Tap a line to see the whole sale.': 'اضغط على سطر لعرض البيع كاملًا.', 'not fully paid': 'لم يُسدَّد بالكامل', 'To': 'إلى' });
+rx(/^⚠ This sale includes (\d+) products? \((\d+) units?\) not delivered to Egypt yet$/, (m, p, u) => `⚠ هذا البيع يشمل ${p} منتج (${u} وحدة) لم يصل إلى مصر بعد`);
+rx(/^From (.+)\. Check you really have them in hand, or choose the same product from a delivered box\.$/, (m, b) => `من ${b}. تأكد أنها معك فعلًا، أو اختر نفس المنتج من صندوق وصل.`);

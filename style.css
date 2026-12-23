@@ -1077,3 +1077,15 @@ table.t td>b:first-child,.pkpick b{overflow-wrap:normal;word-break:normal;hyphen
 .ship{display:flex;flex-direction:column}
 .ship>*{flex-shrink:0}
 .ship>.lines{flex:1 0 0;min-height:180px;max-height:none}
+/* sale form: product lines from boxes not delivered to Egypt yet */
+table.t tr.undeliv td{background:#fdf0ec;border-top:2px solid var(--terra);border-bottom:2px solid var(--terra)}
+table.t tr.undeliv td:first-child{border-inline-start:2px solid var(--terra);box-shadow:inset 4px 0 0 var(--terra)}
+table.t tr.undeliv td:last-child{border-inline-end:2px solid var(--terra)}
+table.t tr.undeliv .pkwhere{background:var(--terra);color:#fff}
+@media (max-width:700px){
+  table.t.stack tr.undeliv{border:2px solid var(--terra);border-radius:12px;background:#fdf0ec;margin:6px 0}
+  table.t.stack tr.undeliv td{background:none;border:0;box-shadow:none}
+}
+.udwarn{display:flex;flex-direction:column;gap:4px;margin:0 0 12px;padding:12px 14px;border:2px solid var(--terra);border-radius:12px;background:var(--terra-soft);color:#7a2f12}
+.udwarn b{font-size:15px;line-height:1.3}
+.udwarn span{font-size:13px}
