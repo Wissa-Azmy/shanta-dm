@@ -13,6 +13,14 @@ function salesOrders() {
   return Object.values(m).map(o => { const h = o.lines[0] || o.extras[0]; return Object.assign(o, { h, date: h.date }); });
 }
 const orderOf = ref => { const s = db.sales.find(x => x.id === ref); return s ? (s.orderId || s.id) : ref; };
+/* when a sale was recorded: its own time ("at", saved with sales from now on), else the first time the cloud saved it.
+   Only when that is on the sale's date, so backdated sales and old sales rewritten later don't get a wrong time */
+function saleTime(o) {
+  const h = o.h || o, t = num(h.at) || (typeof SaleT !== 'undefined' && SaleT.m[o.id]) || 0;
+  return t && new Date(t).toISOString().slice(0, 10) === h.date ? t : 0;
+}
+const fTime = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const bySaleTime = (a, b) => (b.date || '').localeCompare(a.date || '') || saleTime(b) - saleTime(a);
 const inOrder = (s, oid) => (s.orderId || s.id) === oid;
 function orderMoney(o, R) {
   const goods = o.lines.reduce((a, s) => a + toEGP(num(s.qty) * num(s.unitPrice), s.currency, s.rate), 0);
@@ -41,14 +49,14 @@ function openOrder(id, preset) {
     o.extras.filter(s => !s.discount).forEach(s => { const k = s.extraKey || s.id; ex[k] = Object.assign(ex[k] || { key: k, category: s.category || 'Other', description: s.product || '', cost: '', paidBy: 'friend' }, { charge: num(s.unitPrice) }); });
     const disc = -o.extras.filter(s => s.discount).reduce((a, s) => a + num(s.qty) * num(s.unitPrice), 0)
       + o.lines.reduce((a, s) => a + (num(s.listPrice) ? num(s.qty) * (num(s.listPrice) - num(s.unitPrice)) : 0), 0);
-    OR = { id: o.id, isNew: false,
+    OR = { id: o.id, isNew: false, at: saleTime(o) || '',
       h: { date: h.date, customer: h.customer || '', place: h.place || '', receivedBy: h.receivedBy || 'friend', method: h.method || 'Cash', paid: !!h.paid, payMode: h.payMode || (h.paid ? 'full' : 'credit'), downPayment: h.downPayment || '', dueDate: h.dueDate || '', currency: h.currency || 'EGP', rate: h.rate || db.settings.rate, kind: h.kind || 'sale', notes: h.notes || '', discount: disc > 0 ? Math.round(disc * 100) / 100 : '' },
       lines: o.lines.map(s => ({ id: s.id, purchaseId: s.purchaseId, qty: num(s.qty), unitPrice: h.kind === 'sale' ? r2(num(s.listPrice) || num(s.unitPrice)) : '' })),
       extras: Object.values(ex), oldExtras: o.extras.map(s => s.id),
       old: { sales: o.lines.concat(o.extras).map(s => s.id), exps: o.costs.map(e => e.id) }, orig: {} };
     o.lines.forEach(s => OR.orig[s.purchaseId] = (OR.orig[s.purchaseId] || 0) + num(s.qty));
   } else {
-    OR = { id: null, isNew: true,
+    OR = { id: null, isNew: true, at: Date.now(),
       h: { date: today(), customer: '', place: db.settings.cityEG, receivedBy: 'friend', method: 'Cash', paid: true, payMode: 'full', downPayment: '', dueDate: '', currency: 'EGP', rate: db.settings.rate, kind: 'sale', notes: '', discount: '' },
       lines: [{ purchaseId: (preset && preset.purchaseId) || '', qty: 1, unitPrice: '' }], extras: [], old: { sales: [], exps: [] }, orig: {} };
     /* several products picked on Stock: one line each, 1 unit at the suggested price */
@@ -194,7 +202,7 @@ function saveOrder() {
   }
   const oid = OR.id || uid();
   const base = { orderId: oid, date: h.date, kind: h.kind, currency: sale ? h.currency : 'EGP', rate: h.rate, customer: h.customer, place: h.place,
-    receivedBy: h.receivedBy, method: h.method, paid: sale && h.payMode === 'full', payMode: sale ? h.payMode : '', downPayment: sale && h.payMode === 'down' ? num(h.downPayment) : '', dueDate: sale && h.payMode !== 'full' ? h.dueDate : '', notes: h.notes };
+    receivedBy: h.receivedBy, method: h.method, paid: sale && h.payMode === 'full', payMode: sale ? h.payMode : '', downPayment: sale && h.payMode === 'down' ? num(h.downPayment) : '', dueDate: sale && h.payMode !== 'full' ? h.dueDate : '', notes: h.notes, at: OR.at || '' };
   db.sales = db.sales.filter(s => !OR.old.sales.includes(s.id));
   db.expenses = db.expenses.filter(e => !OR.old.exps.includes(e.id));
   /* an edited sale keeps the ids of its lines and extras, so the cloud sees an update, not 8 deletions + 8 new entries */
@@ -245,10 +253,10 @@ V.sales = R => {
   const rows = salesOrders().filter(o => { const h = o.h;
     const b = R.book.byId[o.id];
     return (!UI.person || h.receivedBy === UI.person) && (!UI.type || (UI.type === 'unpaid' ? h.kind === 'sale' && b && b.balance > 0.005 : UI.type === 'overdue' ? b && b.overdue : h.kind === UI.type))
-      && match(o.lines.map(pn).join(' '), o.extras.map(s => s.product).join(' '), h.customer, h.place, h.method, h.notes); }).sort(byDate);
+      && match(o.lines.map(pn).join(' '), o.extras.map(s => s.product).join(' '), h.customer, h.place, h.method, h.notes); }).sort(bySaleTime);
   let bill = 0, prof = 0, costT = 0;
   const body = rows.map(o => { const h = o.h, m = orderMoney(o, R); bill += m.bill; prof += m.profit; costT += num(m.landed) + num(m.cost);
-    return `<tr><td>${fDate(h.date)}</td><td><b>${esc(h.customer || (h.kind === 'sale' ? 'Customer' : kinds[h.kind]))}</b>${unsentTag('sales', o.id)}<span class="sub">${esc(h.place || '')}${h.method && h.kind === 'sale' ? ' · ' + esc(h.method) : ''}</span></td>
+    return `<tr><td>${fDate(h.date)}${saleTime(o) ? `<span class="sub mono">${fTime(saleTime(o))}</span>` : ''}</td><td><b>${esc(h.customer || (h.kind === 'sale' ? 'Customer' : kinds[h.kind]))}</b>${unsentTag('sales', o.id)}<span class="sub">${esc(h.place || '')}${h.method && h.kind === 'sale' ? ' · ' + esc(h.method) : ''}</span></td>
       <td>${saleSummary(o, pn)}</td>
       <td class="num">${h.kind === 'sale' ? fEGP(m.bill) : '—'}${m.charged ? `<span class="sub">incl. ${fEGP(m.charged)} extras</span>` : ''}${m.discount ? `<span class="sub">after ${fEGP(m.discount)} discount</span>` : ''}</td>
       <td class="num">${m.cost ? fEGP(m.cost) : '—'}</td>
@@ -488,7 +496,7 @@ function saleCard(o, R, pn, kinds) {
   const payRow = open ? `<div class="gpay"><div class="gbar"><i style="width:${pct}%"></i></div>
       <span class="sub">${fAmt(b.collected, b.cur)} of ${fAmt(b.bill, b.cur)} paid${h.dueDate ? ` · <span class="${b.overdue ? 'out-amt' : ''}">${b.overdue ? 'Overdue since' : 'Due'} ${fDate(h.dueDate)}</span>` : ''}</span></div>` : '';
   return `<div class="gcard${sale ? '' : ' muted'}${open && b.overdue ? ' late' : ''}">
-    <div class="gtop"><span class="gdate">${fDate(h.date)}</span>${cap}</div>
+    <div class="gtop"><span class="gdate">${fDate(h.date)}${saleTime(o) ? ` · ${fTime(saleTime(o))}` : ''}</span>${cap}</div>
     <b class="gname">${esc(h.customer || (sale ? 'Customer' : kinds[h.kind]))}</b>${unsentTag('sales', o.id)}
     <span class="sub">${esc(h.place || '')}${h.method && sale ? (h.place ? ' · ' : '') + esc(h.method) : ''}</span>
     ${o.lines.length ? `<button type="button" class="gprod" data-salelines="${o.id}">${prods === 1 ? `<span class="notr">${esc(pn(o.lines[0]))}</span>` : `${prods} products`} · ${units} unit${units === 1 ? '' : 's'}</button>` : ''}

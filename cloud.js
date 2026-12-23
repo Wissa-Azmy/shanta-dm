@@ -32,6 +32,11 @@ const SYNC_KEY = 'shanta-cloud-sync';            // { ledger, since: {coll: ms},
 const FULL_EVERY = 3 * 864e5, SINCE_MARGIN = 2 * 6e4, DEL_KEEP = 10 * 864e5;
 const delRef = l => F.S.doc(F.fs, 'ledgers', l, 'meta', 'deleted');
 const tMs = v => v && typeof v.toMillis === 'function' ? v.toMillis() : 0;
+/* the earliest server time (_t) this device has seen for each sale document: the time the sale was first saved,
+   for sales from before they carried their own time ("at") */
+const SaleT = { m: (() => { try { return JSON.parse(localStorage.getItem("shanta-sale-t")) || {}; } catch (e) { return {}; } })(), dirty: 0,
+  see(id, t) { if (t && (!this.m[id] || t < this.m[id])) { this.m[id] = t; this.dirty = 1; } },
+  save() { if (!this.dirty) return; this.dirty = 0; try { localStorage.setItem("shanta-sale-t", JSON.stringify(this.m)); } catch (e) { } } };
 const cleanDoc = (d, id) => { const o = Object.assign({}, d, { id }); delete o._t; return o; };
 
 /* ---- changes not confirmed by the cloud yet ----
@@ -355,12 +360,14 @@ const Cloud = {
           if (ch.type === 'removed') { if (!delta) { this.dropDoc(c, id, true); if (c === 'sales') this.legacy.delete(id); } return; }
           const data = ch.doc.data(), t = tMs(data._t);
           this.putDoc(c, id, entriesOf(c, id, data), ok);
+          if (c === 'sales' && ok) SaleT.see(id, t);
           if (c === 'sales') { if (Array.isArray(data.lines)) this.legacy.delete(id); else this.legacy.add(id); }
           if (ok) {
             if (t > this.since[c]) this.since[c] = t;
             if (!t) this.unstamped[c + '/' + id] = 1; else delete this.unstamped[c + '/' + id];
           }
         });
+        if (c === 'sales') SaleT.save();
         if (!snap.metadata.fromCache) done(c);
         this.changed(c);
       }, fail));
