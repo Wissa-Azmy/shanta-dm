@@ -566,3 +566,33 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); const f = $('#pk_list .pkrow:not([disabled])'); if (f) f.click(); }
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); OPK.open = false; OPK.line = -1; drawOrder(); }
 });
+
+/* a box's "Sold / given away": every sale, gift and loss line that took units from the box, newest first.
+   The percentage on the card counts unpaid sales only for the part already paid, so open ones are marked */
+function openBoxSold(shipId) {
+  const R = calc(), kinds = Object.fromEntries(OPT.kind), byO = Object.fromEntries(salesOrders().map(o => [o.id, o]));
+  const rows = db.sales.filter(v => !v.extra && R.lots[v.purchaseId] && R.lots[v.purchaseId].p.shipmentId === shipId)
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const x = R.ship[shipId] || {}, units = rows.reduce((a, v) => a + num(v.qty), 0);
+  const sold = rows.filter(v => v.kind === 'sale').reduce((a, v) => a + num(v.qty), 0);
+  const d = scanDlg('bsdlg');
+  d.innerHTML = `<div class="sdbody" tabindex="-1" autofocus><div class="eyebrow">Sold / given away</div>
+    <h2 class="notr">${esc(shipName(shipId))}</h2>
+    <p class="lead">${units} of ${x.units || 0} units · ${sold} sold${units - sold ? ` · ${units - sold} given away or lost` : ''} · ${x.goods ? Math.round(x.consumed / x.goods * 100) : 0}% of value</p>
+    <div class="tablewrap sltable"><table class="t"><thead><tr><th>Date</th><th>Product</th><th>To</th><th class="num">Qty</th><th class="num">Price</th></tr></thead><tbody>
+    ${rows.map(v => { const p = R.lots[v.purchaseId].p, o = byO[v.orderId || v.id], h = o ? o.h : v, sale = v.kind === 'sale', b = sale && R.book.byId[v.orderId || v.id];
+      const open = b && b.bill - b.collected > 0.5;
+      return `<tr data-salelines="${esc(v.orderId || v.id)}" style="cursor:pointer"><td>${fDate(v.date)}</td>
+        <td><b class="notr">${esc(p.product)}</b><span class="sub notr">${esc(p.brand || '')}</span></td>
+        <td><span class="notr">${esc(h.customer || '')}</span>${h.customer ? '' : esc(sale ? 'Customer' : kinds[v.kind] || v.kind)}${!sale && h.customer ? `<span class="sub">${esc(kinds[v.kind] || v.kind)}</span>` : ''}${open ? '<span class="sub"><span class="pill warn">not fully paid</span></span>' : ''}</td>
+        <td class="num">${num(v.qty)}</td><td class="num">${sale ? fAmt(num(v.unitPrice), v.currency) : '–'}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    <p class="note">Tap a line to see the whole sale.</p>
+    <div class="mact sdact"><button type="button" class="btn" data-bs="close">Close</button></div></div>`;
+  if (!d.open) d.showModal();
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-boxsold]'); if (t) { e.preventDefault(); return openBoxSold(t.dataset.boxsold); }
+  if (e.target.closest('[data-bs="close"]')) scanDlg('bsdlg').close();
+  const r = e.target.closest('#bsdlg [data-salelines]'); if (r) scanDlg('bsdlg').close();
+});
