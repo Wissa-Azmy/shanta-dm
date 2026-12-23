@@ -96,9 +96,13 @@ function parseRossmann(text, fileName) {
   meta.method = /(?:^|\n)Bar\b/.test(all) && !/girocard|Kreditkarte|Mastercard|VISA|Maestro|EC-Karte/i.test(all) ? 'Cash' : /PayPal/i.test(all) ? 'PayPal' : 'Card';
   const end = lines.findIndex(l => /^(Zwischensumme|Summe)\b/.test(l));
   const P = '(-? ?€ ?-?[\\d.]*\\d,\\d{2})';
-  const re = new RegExp(`^(?:(\\d+) ?[xX] )?(?:(\\d{8}|\\d{12,14}) )?(.+?) (?:${P} )?${P}(?: [A-Z])?$`);
+  /* the tax mark can follow the price with a "*" ("€2,99*A"), and the PDF text can run several products (and the
+     dashed rule) into one line: cut after every price + tax mark, so each product is its own line */
+  const body = lines.slice(0, end < 0 ? lines.length : end).join('\n').replace(/-{5,}/g, '\n')
+    .replace(/(\d,\d{2}) ?\*? ?([A-Z])(?= |$)/gm, '$1 $2\n').split('\n').map(s => s.trim()).filter(Boolean);
+  const re = new RegExp(`^(?:(\\d+) ?[xX] )?(?:(\\d{8}|\\d{12,14}) )?(.+?) (?:${P} )?${P}(?: ?\\*? ?[A-Z])?$`);
   let discount = 0;
-  for (const l of lines.slice(0, end < 0 ? lines.length : end)) {
+  for (const l of body) {
     const m = l.match(re); if (!m) continue;
     const total = deNum(m[5].replace(/[-€ ]/g, ''));
     if (m[5].includes('-')) { discount += total; continue; }
